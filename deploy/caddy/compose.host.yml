@@ -1,0 +1,7 @@
+# Combine with compose.yml when Caddy is managed outside Docker.
+services:
+  panel:
+    volumes:
+      - ${CADDY_LOG_DIR:-/var/log/cachemire}:/logs:ro
+    environment:
+      PANEL_USAGE_LOG: /logs/access.log

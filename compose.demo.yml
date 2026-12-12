@@ -1,0 +1,132 @@
+name: cachemire-demo
+services:
+  upstream:
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:5000/v2/"]
+      interval: 2s
+      timeout: 2s
+      retries: 15
+    image: registry:3.1.2
+    environment:
+      OTEL_TRACES_EXPORTER: none
+    volumes:
+      - demo_upstream:/var/lib/registry
+
+  seed:
+    build:
+      context: ./panel
+    depends_on:
+      upstream:
+        condition: service_healthy
+    entrypoint: ["python", "/seed_upstream.py", "http://upstream:5000", "--catalog"]
+    volumes:
+      - ./deploy/demo/fixtures.py:/fixtures.py:ro
+      - ./panel/tests/seed_upstream.py:/seed_upstream.py:ro
+    command: []
+
+  reg-hub:
+    depends_on:
+      seed:
+        condition: service_completed_successfully
+    image: registry:3.1.2
+    environment:
+      REGISTRY_PROXY_REMOTEURL: http://upstream:5000
+      REGISTRY_PROXY_TTL: "0"
+      OTEL_TRACES_EXPORTER: none
+      HTTP_PROXY: ""
+      HTTPS_PROXY: ""
+      NO_PROXY: localhost,127.0.0.1
+    volumes:
+      - demo_registry_hub:/var/lib/registry
+    ports:
+      - "127.0.0.1:5000:5000"
+
+  fixtures:
+    image: python:3.13-slim
+    command: ["python", "-B", "/demo/fixtures.py"]
+    volumes:
+      - ./deploy/demo:/demo:ro
+
+  devpi:
+    build: ./devpi
+    environment:
+      DEVPI_ROOT_PASSWORD: demo-local-only
+    entrypoint: ["/bin/sh", "-ec"]
+    command:
+      - |
+        if [ ! -f /data/server/.serverversion ]; then
+          devpi-init --serverdir /data/server --no-root-pypi --root-passwd "$${DEVPI_ROOT_PASSWORD}"
+        fi
+        exec devpi-server --serverdir /data/server --host 0.0.0.0 --port 3141 --restrict-modify root
+    volumes:
+      - demo_devpi:/data
+    ports:
+      - "127.0.0.1:3141:3141"
+
+  olah:
+    image: xiahan2019/olah:0.5.1
+    command: ["-c", "/olah/configs.toml"]
+    environment:
+      NO_PROXY: "*"
+    volumes:
+      - ./deploy/demo/olah.toml:/olah/configs.toml:ro
+      - demo_olah:/data/repos
+    ports:
+      - "127.0.0.1:8090:8090"
+
+  warm:
+    build: ./panel
+    entrypoint: ["python", "-B", "/demo/warm.py"]
+    command: []
+    environment:
+      DEVPI_ROOT_PASSWORD: demo-local-only
+    volumes:
+      - ./deploy/demo:/demo:ro
+    depends_on: [reg-hub, fixtures, devpi, olah]
+
+  panel:
+    build:
+      context: ./panel
+    command: ["python", "-m", "app"]
+    environment:
+      CACHEMIRE_CONFIG: /demo-backends.json
+      PANEL_DEV: "true"
+      PANEL_DEV_CONTAINER: "true"
+      PANEL_HOST: "0.0.0.0"
+      PANEL_PORT: "8097"
+      PANEL_PUBLIC_URL: "http://127.0.0.1:8097"
+      PANEL_SECRET_KEY: "secret-key-for-demo-only"
+      PANEL_PULL_PORT: "8098"
+      PANEL_PULL_HOST: "127.0.0.1:8098"
+      PANEL_OIDC_ISSUER: ""
+      PANEL_EGRESS_URL: ""
+      PANEL_TRIVY_URL: ""
+      PANEL_DOCKER_URL: ""
+      PANEL_MCP_KEY: ""
+      PANEL_DATA: "/cache"
+      PANEL_STATE: "/state"
+    volumes:
+      - demo_registry_hub:/cache/registry/docker.io:ro
+      - demo_devpi:/cache/devpi:ro
+      - demo_olah:/cache/olah/repos:ro
+      - ./deploy/demo-backends.json:/demo-backends.json:ro
+      - demo_panel_state:/state
+    ports:
+      - "127.0.0.1:8097:8097"
+      - "127.0.0.1:8098:8098"
+    depends_on:
+      warm:
+        condition: service_completed_successfully
+
+volumes:
+  demo_devpi:
+  demo_olah:
+  demo_upstream:
+  demo_registry_hub:
+  demo_panel_state:
+
+networks:
+  default:
+    ipam:
+      config:
+        - subnet: ${CACHEMIRE_DEMO_SUBNET:-172.16.253.0/24}

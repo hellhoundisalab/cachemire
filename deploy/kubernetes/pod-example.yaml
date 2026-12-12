@@ -1,0 +1,18 @@
+apiVersion: v1
+kind: Pod
+metadata:
+  name: model-verifier
+  namespace: cachemire
+spec:
+  containers:
+  - name: verifier
+    image: busybox:latest
+    command: ["/bin/sh", "-c", "echo 'Verifying read-only mount...'; md5sum /models/mistral-7b.Q4_K_M.gguf && echo 'Attempting write (must fail)...' && touch /models/test.txt || echo 'Write rejected: PASS'; sleep 3600"]
+    volumeMounts:
+    - name: models-volume
+      mountPath: /models
+      readOnly: true
+  volumes:
+  - name: models-volume
+    persistentVolumeClaim:
+      claimName: cachemire-s3-pvc

@@ -1,0 +1,31 @@
+[build-system]
+requires = ["setuptools>=61", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "cachemire-panel"
+version = "0.1.0"
+dependencies = [
+    "fastapi==0.143.0",
+    "starlette==1.7.0",
+    "pydantic==2.14.1",
+    "uvicorn==0.54.0",
+    "httpx==0.28.1",
+    "itsdangerous==2.2.0",
+    "cryptography==48.0.1",
+    "PyYAML>=6.0",
+    "boto3>=1.40.0",
+]
+
+[project.optional-dependencies]
+test = ["pytest==8.4.2"]
+
+[tool.setuptools.package-dir]
+"app.web" = "web"
+
+[tool.setuptools.package-data]
+"app.web" = ["*.css", "*.js", "*.svg", "*.html"]
+
+[tool.setuptools]
+packages = ["app", "app.catalog", "app.installation", "app.network", "app.operations", "app.origins", "app.registry", "app.routes", "app.runtime", "app.scan", "app.export", "app.web"]
+

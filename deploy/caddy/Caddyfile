@@ -1,0 +1,69 @@
+{
+	admin off
+}
+
+http://:{$CADDY_PORT:8080} {
+	bind {$CADDY_LISTEN:127.0.0.1}
+	log {
+		output file {$CADDY_ACCESS_LOG:/logs/access.log} {
+			roll_size 10MiB
+			roll_keep 3
+			roll_keep_for 72h
+		}
+		format filter {
+			wrap json
+			fields {
+				request>headers delete
+				resp_headers delete
+				request>uri regexp `[?].*$` ""
+			}
+		}
+	}
+
+	@hubPrefix {
+		host {$CADDY_OCI_HOST:oci.localhost}
+		method GET HEAD
+		path /v2/docker.io/*
+	}
+	@custom {
+		host {$CADDY_OCI_HOST:oci.localhost}
+		method GET HEAD
+		path_regexp upstream ^/v2/[^/]+\.[^/]+/
+	}
+	@hub {
+		host {$CADDY_OCI_HOST:oci.localhost}
+		method GET HEAD
+		path /v2/*
+	}
+	@python {
+		host {$CADDY_PYPI_HOST:pypi.localhost}
+		method GET HEAD
+		path_regexp index ^/root/[^/]+/\+(simple|f)(/|$)
+	}
+	@models {
+		host {$CADDY_HF_HOST:hf.localhost}
+		method GET HEAD
+	}
+	route {
+		handle @hubPrefix {
+			uri path_regexp ^/v2/docker\.io/ /v2/
+			reverse_proxy {$CADDY_HUB:reg-hub:5000}
+		}
+		handle @custom {
+			reverse_proxy {$CADDY_PULL:panel:8098}
+		}
+		handle @hub {
+			reverse_proxy {$CADDY_HUB:reg-hub:5000}
+		}
+		handle @python {
+			forward_auth {$CADDY_PULL:panel:8098} {
+				uri /gate
+			}
+			reverse_proxy {$CADDY_DEVPI:devpi:3141}
+		}
+		handle @models {
+			reverse_proxy {$CADDY_OLAH:olah:8090}
+		}
+		respond 404
+	}
+}

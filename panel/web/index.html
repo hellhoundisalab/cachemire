@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="color-scheme" content="light dark">
+<title>Cachemire</title>
+<link rel="icon" href="/assets/icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/assets/app.css">
+<script src="/assets/theme.js"></script>
+</head>
+<body>
+<div class="app">
+  <header class="bar">
+    <span class="brand"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3C7.58 3 4 4.79 4 7v10c0 2.21 3.58 4 8 4s8-1.79 8-4V7c0-2.21-3.58-4-8-4zm0 2c3.87 0 6 1.5 6 2s-2.13 2-6 2-6-1.5-6-2 2.13-2 6-2zm6 12c0 .5-2.13 2-6 2s-6-1.5-6-2v-2.23c1.61.78 3.72 1.23 6 1.23s4.39-.45 6-1.23V17zm0-4.5c0 .5-2.13 2-6 2s-6-1.5-6-2v-2.23c1.61.78 3.72 1.23 6 1.23s4.39-.45 6-1.23v2.23z"/></svg><span>Cachemire</span></span>
+    <nav class="sections" id="sections" aria-label="sections"></nav>
+    <span class="spacer"></span>
+    <span class="tools" id="tools"></span>
+  </header>
+  <main class="stage" id="stage">
+    <div class="tree-wrap" id="tree-wrap">
+      <nav class="crumbs" id="crumbs" aria-label="path"></nav>
+      <div class="tree" id="tree" role="tree" aria-label="caches"></div>
+      <svg class="links" id="links" aria-hidden="true"></svg>
+    </div>
+    <aside class="detail" id="detail" aria-live="polite"></aside>
+  </main>
+</div>
+
+<button class="capsule idle" id="capsule"></button>
+<section class="act" id="act" aria-label="activity"></section>
+<section class="sheet" id="problems" aria-label="warnings and errors"></section>
+<dialog id="dlg"><div class="dlg-body" id="dlg-body"></div></dialog>
+<div class="scrim" id="scrim"></div>
+<section class="cmdk" id="cmdk" role="dialog" aria-label="search">
+  <label class="field"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15.5 14h-.79l-.28-.27C15.41 12.59 16 11.11 16 9.5 16 5.91 13.09 3 9.5 3S3 5.91 3 9.5 5.91 16 9.5 16c1.61 0 3.09-.59 4.23-1.57l.27.28v.79l5 4.99L20.49 19l-4.99-5zm-6 0C7.01 14 5 11.99 5 9.5S7.01 5 9.5 5 14 7.01 14 9.5 11.99 14 9.5 14z"/></svg><input id="q" autocomplete="off" spellcheck="false" aria-label="search names, tags, licences"></label>
+  <div class="res" id="res"></div>
+</section>
+<div class="snack" id="snack" role="status"></div>
+<div class="tip" id="tip" role="tooltip"></div>
+
+<script src="/assets/app.js"></script>
+</body>
+</html>

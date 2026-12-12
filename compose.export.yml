@@ -1,0 +1,28 @@
+services:
+  panel:
+    environment:
+      - PANEL_EXPORT_MODE=s3
+      - PANEL_S3_URL=${PANEL_S3_URL:-http://export-s3:9000}
+      - PANEL_S3_PUBLIC_URL=${PANEL_S3_PUBLIC_URL:-http://127.0.0.1:9000}
+      - PANEL_S3_BUCKET=${PANEL_S3_BUCKET:-hfcache}
+      - PANEL_S3_ACCESS_KEY=${PANEL_S3_ACCESS_KEY:?Set the panel S3 access key}
+      - PANEL_S3_SECRET_KEY=${PANEL_S3_SECRET_KEY:?Set the panel S3 secret key}
+    depends_on:
+      - export-s3
+
+  export-s3:
+    image: rustfs/rustfs:${RUSTFS_VERSION:-latest}
+    ports:
+      - "${CACHEMIRE_BIND:-127.0.0.1}:9000:9000"
+      - "${CACHEMIRE_BIND:-127.0.0.1}:9001:9001"
+    volumes:
+      - export_data:/data
+    environment:
+      - RUSTFS_ACCESS_KEY=${S3_ACCESS_KEY:?Set the RustFS admin access key}
+      - RUSTFS_SECRET_KEY=${S3_SECRET_KEY:?Set the RustFS admin secret key}
+      - RUSTFS_CONSOLE_ENABLE=true
+    networks:
+      - internal
+
+volumes:
+  export_data:

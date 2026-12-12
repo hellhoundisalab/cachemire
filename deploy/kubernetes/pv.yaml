@@ -1,0 +1,19 @@
+apiVersion: v1
+kind: PersistentVolume
+metadata:
+  name: cachemire-s3-pv
+spec:
+  capacity:
+    storage: 10Gi
+  accessModes:
+    - ReadOnlyMany
+  persistentVolumeReclaimPolicy: Retain
+  storageClassName: "s3-csi"
+  csi:
+    driver: s3.csi.k8s.io
+    readOnly: true
+    volumeAttributes:
+      endpoint: "https://s3.invalid"
+      bucket: "cachemire-models"
+      secretName: s3-export-credentials
+      secretNamespace: cachemire

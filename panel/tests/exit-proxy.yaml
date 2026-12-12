@@ -1,0 +1,7 @@
+# The test stack's stand-in for a VPN exit: a plain HTTP/SOCKS proxy that goes direct.
+# Add it in the panel as socks5://exit:7890; stop it (docker stop cache-panel-test-exit-1) to watch a group fail over.
+mixed-port: 7890
+allow-lan: true
+bind-address: "*"
+mode: direct
+log-level: warning

@@ -1,0 +1,34 @@
+name: cachemire-attach
+services:
+  panel:
+    build: ./panel
+    ports:
+      - "${CACHEMIRE_BIND:-127.0.0.1}:8097:8097"
+    environment:
+      - PANEL_DATA=/cache
+      - PANEL_STATE=/state
+      - PANEL_READ_ONLY=true
+      - PANEL_NO_HEALTH=true
+      - PANEL_REGISTRIES=${PANEL_REGISTRIES:-docker.io}
+      - PANEL_PUBLIC_LOCAL_REGISTRY_HOST=${PANEL_PUBLIC_LOCAL_REGISTRY_HOST:-localhost:5001}
+      - PANEL_PUBLIC_REGISTRY_HOST=${PANEL_PUBLIC_REGISTRY_HOST:-localhost:5000}
+      - PANEL_PUBLIC_PYPI_URL=${PANEL_PUBLIC_PYPI_URL:-http://localhost:3141}
+      - PANEL_PUBLIC_HF_URL=${PANEL_PUBLIC_HF_URL:-http://localhost:8090}
+      - PANEL_DEV=false
+      - PANEL_OIDC_ISSUER=${PANEL_OIDC_ISSUER:?set PANEL_OIDC_ISSUER}
+      - PANEL_OIDC_CLIENT_ID=${PANEL_OIDC_CLIENT_ID:?set PANEL_OIDC_CLIENT_ID}
+      - PANEL_OIDC_CLIENT_SECRET=${PANEL_OIDC_CLIENT_SECRET:?set PANEL_OIDC_CLIENT_SECRET}
+      - PANEL_PUBLIC_URL=${PANEL_PUBLIC_URL:?set PANEL_PUBLIC_URL}
+      - PANEL_ADMIN_GROUP=${PANEL_ADMIN_GROUP:-admins}
+    volumes:
+      - type: bind
+        source: ${CACHE_DATA:?set CACHE_DATA to an existing cache directory}
+        target: /cache
+        read_only: true
+        bind:
+          create_host_path: false
+          propagation: rprivate
+      - panel_state:/state
+
+volumes:
+  panel_state:

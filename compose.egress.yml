@@ -1,0 +1,49 @@
+services:
+  panel:
+    environment:
+      - PANEL_EGRESS_URL=http://egress:9090
+      - PANEL_EGRESS_PROXY=http://egress:7890
+    depends_on:
+      - egress
+
+  reg-hub:
+    depends_on:
+      egress:
+        condition: service_started
+    environment:
+      - HTTP_PROXY=http://egress:7890
+      - HTTPS_PROXY=http://egress:7890
+      - NO_PROXY=localhost,127.0.0.1,panel,reg-hub,reg-local,devpi,olah,egress,export-s3,trivy
+
+  devpi:
+    depends_on:
+      egress:
+        condition: service_started
+    environment:
+      - HTTP_PROXY=http://egress:7890
+      - HTTPS_PROXY=http://egress:7890
+      - NO_PROXY=localhost,127.0.0.1,panel,reg-hub,reg-local,devpi,olah,egress,export-s3,trivy
+
+  olah:
+    depends_on:
+      egress:
+        condition: service_started
+    environment:
+      - HTTP_PROXY=http://egress:7890
+      - HTTPS_PROXY=http://egress:7890
+      - NO_PROXY=localhost,127.0.0.1,panel,reg-hub,reg-local,devpi,olah,egress,export-s3,trivy
+
+  egress:
+    image: metacubex/mihomo:${MIHOMO_VERSION:-v1.19.33}
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - |
+        mkdir -p /state/egress
+        if [ ! -f /state/egress/config.yaml ]; then
+          printf 'mixed-port: 7890\nallow-lan: true\nmode: rule\nexternal-controller: 0.0.0.0:9090\nrules:\n  - MATCH,DIRECT\n' > /state/egress/config.yaml
+        fi
+        exec /mihomo -d /state/egress -f /state/egress/config.yaml
+    volumes:
+      - panel_state:/state
+    networks:
+      - internal

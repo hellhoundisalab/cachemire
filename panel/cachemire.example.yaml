@@ -1,0 +1,56 @@
+backends:
+  - id: dockerhub
+    kind: distribution
+    storage_root: /data/dockerhub
+    internal_url: http://dockerhub:5000
+    public_url: https://registry-1.docker.io
+    enabled: true
+    allowed_ops:
+      - read
+      - scan
+      - write
+      - delete
+      - prefetch
+      - touch
+      - gc
+
+  - id: public-pypi
+    kind: distribution
+    storage_root: /data/pypi
+    internal_url: http://pypi:8080
+    public_url: https://pypi.org
+    enabled: true
+    allowed_ops:
+      - read
+      - scan
+      - write
+      - delete
+      - prefetch
+      - touch
+      - gc
+
+  - id: local-cache
+    kind: local
+    storage_root: /data/local-cache
+    internal_url: http://localhost:8081
+    public_url: http://localhost:8081
+    enabled: true
+    read_only: true
+    allowed_ops:
+      - read
+      - scan
+
+  - id: devpi
+    kind: devpi
+    storage_root: /data/devpi
+    internal_url: http://devpi:3141
+    public_url: https://devpi.example.com
+    enabled: true
+    allowed_ops:
+      - read
+      - scan
+      - write
+      - delete
+      - prefetch
+      - touch
+      - gc

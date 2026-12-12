@@ -1,0 +1,55 @@
+[basic]
+host = "0.0.0.0"
+port = 8090
+repos-path = "/data/repos"
+cache-size-limit = "100MB"
+cache-compression = "none"
+hf-scheme = "http"
+hf-netloc = "fixtures:8000"
+hf-lfs-netloc = "fixtures:8000"
+mirror-scheme = "http"
+mirror-netloc = "127.0.0.1:8090"
+mirror-lfs-netloc = "127.0.0.1:8090"
+
+[accessibility]
+offline = false
+
+[[accessibility.proxy]]
+repo = "demo/*"
+allow = true
+
+[[accessibility.proxy]]
+repo = "google/*"
+allow = true
+
+[[accessibility.proxy]]
+repo = "unsloth/*"
+allow = true
+
+[[accessibility.proxy]]
+repo = "Qwen/*"
+allow = true
+
+[[accessibility.proxy]]
+repo = "ggml-org/*"
+allow = true
+
+[[accessibility.cache]]
+repo = "demo/*"
+allow = true
+
+[[accessibility.cache]]
+repo = "google/*"
+allow = true
+
+[[accessibility.cache]]
+repo = "unsloth/*"
+allow = true
+
+[[accessibility.cache]]
+repo = "Qwen/*"
+allow = true
+
+[[accessibility.cache]]
+repo = "ggml-org/*"
+allow = true

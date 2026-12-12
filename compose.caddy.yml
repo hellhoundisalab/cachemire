@@ -1,0 +1,29 @@
+# Optional HTTP ingress for local clients. Combine with compose.yml only.
+services:
+  caddy:
+    image: caddy:2.11.9-alpine
+    networks: [internal]
+    ports:
+      - "127.0.0.1:${CADDY_PORT:-8080}:${CADDY_PORT:-8080}"
+    environment:
+      CADDY_LISTEN: 0.0.0.0
+      CADDY_PORT: ${CADDY_PORT:-8080}
+      CADDY_OCI_HOST: ${CADDY_OCI_HOST:-oci.localhost}
+      CADDY_PYPI_HOST: ${CADDY_PYPI_HOST:-pypi.localhost}
+      CADDY_HF_HOST: ${CADDY_HF_HOST:-hf.localhost}
+    volumes:
+      - ./deploy/caddy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_usage:/logs
+  panel:
+    environment:
+      PANEL_USAGE_LOG: /logs/access.log
+      PANEL_PUBLIC_REGISTRY_HOST: ${CADDY_OCI_HOST:-oci.localhost}:${CADDY_PORT:-8080}
+      PANEL_PUBLIC_PYPI_URL: http://${CADDY_PYPI_HOST:-pypi.localhost}:${CADDY_PORT:-8080}
+      PANEL_PUBLIC_HF_URL: http://${CADDY_HF_HOST:-hf.localhost}:${CADDY_PORT:-8080}
+    volumes:
+      - caddy_usage:/logs:ro
+  devpi:
+    environment:
+      DEVPI_OUTSIDE_URL: http://${CADDY_PYPI_HOST:-pypi.localhost}:${CADDY_PORT:-8080}
+volumes:
+  caddy_usage:

@@ -1,0 +1,17 @@
+services:
+  panel:
+    environment:
+      - PANEL_TRIVY_URL=http://trivy:8080
+
+  trivy:
+    build:
+      context: ./trivy
+      args:
+        TRIVY_VERSION: ${TRIVY_VERSION:-0.61.2}
+    volumes:
+      - trivy_cache:/root/.cache/trivy
+    networks:
+      - internal
+
+volumes:
+  trivy_cache:

@@ -1,0 +1,49 @@
+name: CI
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+    branches: [ main ]
+
+permissions:
+  contents: read
+
+jobs:
+  build-and-test:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check publication inputs
+        run: |
+          python3 - <<'PY'
+          import os, re, subprocess
+          from pathlib import Path
+
+          private = re.compile(rb'(?<![\d.])(?:10\.\d{1,3}|192\.168|172\.(?:1[6-9]|2\d|3[01]))\.\d{1,3}\.\d{1,3}(?![\d.])')
+          # Public Compose IPAM defaults, not deployment addresses. Exempt only
+          # these exact CIDRs in the files that declare or document them.
+          defaults = {p: rb'172\.16\.253\.0/24\b' for p in ('compose.demo.yml', '.env.example', 'README.md')}
+          defaults['compose.yml'] = rb'172\.16\.252\.0/24\b'
+          for raw in subprocess.check_output(['git', 'ls-files', '-z']).split(b'\0'):
+              if not raw:
+                  continue
+              path = Path(os.fsdecode(raw))
+              if '.enc.' in path.name:
+                  raise SystemExit(f'Encrypted environment artifact: {path}')
+              data = path.read_bytes()
+              if path.as_posix() in defaults:
+                  data = re.sub(defaults[path.as_posix()], b'', data)
+              if private.search(data):
+                  raise SystemExit(f'Private address in {path}')
+          PY
+      - uses: docker/setup-compose-action@v1
+        with:
+          version: v2.39.4
+      - name: Unit tests in panel test stage
+        run: docker build --target test --progress=plain panel
+      - name: Compose integration (OIDC, no-auth, attach and registry health)
+        run: python3 -B tests/compose_smoke.py
+      - name: Full demo (seeded clients and stack recreation)
+        run: python3 -B tests/demo_smoke.py

@@ -1,0 +1,109 @@
+x-proxy-env: &proxy-env
+  HTTP_PROXY: "${CACHEMIRE_HTTP_PROXY:-}"
+  HTTPS_PROXY: "${CACHEMIRE_HTTPS_PROXY:-}"
+  NO_PROXY: "${CACHEMIRE_NO_PROXY:-localhost,127.0.0.1,panel,reg-hub,reg-local,devpi,olah,export-s3,trivy}"
+
+services:
+  panel:
+    image: cachemire-panel:latest
+    build: ./panel
+    ports:
+      - "${CACHEMIRE_BIND:-127.0.0.1}:8097:8097"
+      - "${CACHEMIRE_BIND:-127.0.0.1}:8098:8098"
+    environment:
+      <<: *proxy-env
+      PANEL_DATA: "/cache"
+      PANEL_STATE: "/state"
+      PANEL_READ_ONLY: "${PANEL_READ_ONLY:-false}"
+      PANEL_PUBLIC_LOCAL_REGISTRY_HOST: "${PANEL_PUBLIC_LOCAL_REGISTRY_HOST:-localhost:5001}"
+      PANEL_PUBLIC_REGISTRY_HOST: "${PANEL_PUBLIC_REGISTRY_HOST:-localhost:5000}"
+      PANEL_PUBLIC_PYPI_URL: "${PANEL_PUBLIC_PYPI_URL:-http://localhost:3141}"
+      PANEL_PUBLIC_HF_URL: "${PANEL_PUBLIC_HF_URL:-http://localhost:8090}"
+      PANEL_EXPORT_MODE: "${PANEL_EXPORT_MODE:-off}"
+      PANEL_S3_RO_ACCESS_KEY: "${PANEL_S3_RO_ACCESS_KEY:-}"
+      PANEL_S3_RO_SECRET_KEY: "${PANEL_S3_RO_SECRET_KEY:-}"
+      PANEL_DEV: "false"
+      PANEL_OIDC_ISSUER: "${PANEL_OIDC_ISSUER:?set PANEL_OIDC_ISSUER}"
+      PANEL_OIDC_CLIENT_ID: "${PANEL_OIDC_CLIENT_ID:?set PANEL_OIDC_CLIENT_ID}"
+      PANEL_OIDC_CLIENT_SECRET: "${PANEL_OIDC_CLIENT_SECRET:?set PANEL_OIDC_CLIENT_SECRET}"
+      PANEL_PUBLIC_URL: "${PANEL_PUBLIC_URL:?set PANEL_PUBLIC_URL}"
+      PANEL_ADMIN_GROUP: "${PANEL_ADMIN_GROUP:-admins}"
+      PANEL_REGISTRIES: "${PANEL_REGISTRIES:-docker.io}"
+    volumes:
+      - panel_state:/state
+      - registry_data:/cache/registry/docker.io:ro
+      - registry_local_data:/cache/registry/local:ro
+      - devpi_data:/cache/devpi:ro
+      - olah_data:/cache/olah/repos:ro
+    networks:
+      - internal
+
+  reg-hub:
+    image: registry:${REGISTRY_VERSION:-3.1.2}
+    ports:
+      - "${CACHEMIRE_BIND:-127.0.0.1}:5000:5000"
+    environment:
+      <<: *proxy-env
+      REGISTRY_PROXY_REMOTEURL: "https://registry-1.docker.io"
+      REGISTRY_STORAGE_DELETE_ENABLED: "true"
+      OTEL_TRACES_EXPORTER: "none"
+    volumes:
+      - registry_data:/var/lib/registry
+    networks:
+      - internal
+
+  reg-local:
+    image: registry:${REGISTRY_VERSION:-3.1.2}
+    ports:
+      - "${CACHEMIRE_BIND:-127.0.0.1}:5001:5000"
+    environment:
+      - REGISTRY_STORAGE_DELETE_ENABLED=true
+      - OTEL_TRACES_EXPORTER=none
+    volumes:
+      - registry_local_data:/var/lib/registry
+    networks:
+      - internal
+
+  devpi:
+    build:
+      context: ./devpi
+      args:
+        DEVPI_VERSION: ${DEVPI_VERSION:-6.14.0}
+    ports:
+      - "${CACHEMIRE_BIND:-127.0.0.1}:3141:3141"
+    environment:
+      <<: *proxy-env
+      DEVPI_ROOT_PASSWORD: "${DEVPI_ROOT_PASSWORD:-change-me}"
+      DEVPI_OUTSIDE_URL: "${PANEL_PUBLIC_PYPI_URL:-http://localhost:3141}"
+      PYTORCH_FLAVOURS: "${PYTORCH_FLAVOURS:-}"
+    volumes:
+      - devpi_data:/data
+    networks:
+      - internal
+
+  olah:
+    image: xiahan2019/olah:${OLAH_VERSION:-0.5.1}
+    command: ["-c", "/olah/configs.toml"]
+    ports:
+      - "${CACHEMIRE_BIND:-127.0.0.1}:8090:8090"
+    environment:
+      <<: *proxy-env
+    volumes:
+      - olah_data:/data/repos
+      - ./olah/configs.toml:/olah/configs.toml:ro
+    networks:
+      - internal
+
+volumes:
+  panel_state:
+  registry_data:
+  registry_local_data:
+  devpi_data:
+  olah_data:
+
+networks:
+  internal:
+    driver: bridge
+    ipam:
+      config:
+        - subnet: ${CACHEMIRE_INTERNAL_SUBNET:-172.16.252.0/24}

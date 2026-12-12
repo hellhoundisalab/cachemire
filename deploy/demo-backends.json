@@ -1,0 +1,5 @@
+{"backends":[
+  {"id":"docker.io","kind":"distribution","storage_root":"/cache/registry/docker.io","internal_url":"http://reg-hub:5000","public_url":"http://127.0.0.1:5000","upstream_url":"http://upstream:5000","enabled":true},
+  {"id":"devpi","kind":"devpi","storage_root":"/cache/devpi","internal_url":"http://devpi:3141","public_url":"http://127.0.0.1:3141","upstream_url":"http://fixtures:8000/simple/","enabled":true},
+  {"id":"olah","kind":"olah","storage_root":"/cache/olah/repos","internal_url":"http://olah:8090","public_url":"http://127.0.0.1:8090","upstream_url":"http://fixtures:8000","enabled":true}
+]}
