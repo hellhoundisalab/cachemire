@@ -20,7 +20,7 @@ def snapshot(root):
 
 
 def registry_health(compose):
-    compose('up', '-d', '--no-build', '--no-deps', 'upstream', 'reg-hub', 'panel')
+    compose('up', '-d', '--no-build', 'reg-hub', 'panel')
     probe = """import sys,time,httpx
 with httpx.Client(base_url='http://127.0.0.1:8097',trust_env=False, follow_redirects=True) as c:
     for _ in range(90):
@@ -31,12 +31,16 @@ with httpx.Client(base_url='http://127.0.0.1:8097',trust_env=False, follow_redir
             time.sleep(.5)
     else: raise AssertionError('panel did not become ready')
     target = sys.argv[1] == 'up'
+    disabled = {'python', 'hf', 'local'}
+    required = disabled | {'containers'}
+    expected_problems = set() if target else {'health:containers'}
     for _ in range(90):
-        caches = c.get('/api/summary').raise_for_status().json()['caches']
-        statuses = {x['key']:x.get('health',{}) for x in caches}
-        problems = {p['id'] for p in c.get('/api/problems').json()['open'] if p['id'].startswith('health:')}
-        if (statuses['containers'].get('ok') is target and problems == (set() if target else {'health:containers'})
-                and all(h.get('enabled') is False for k,h in statuses.items() if k != 'containers')):
+        caches = c.get('/api/summary').raise_for_status().json().get('caches', [])
+        statuses = {x['key']: x.get('health') or {} for x in caches}
+        problems = {p['id'] for p in c.get('/api/problems').raise_for_status().json()['open'] if p['id'].startswith('health:')}
+        if (required == statuses.keys() and statuses['containers'].get('ok') is target
+                and all(statuses[k].get('enabled') is False and statuses[k].get('ok') is True for k in disabled)
+                and problems == expected_problems):
             print(sys.argv[1], statuses['containers'], problems); break
         time.sleep(.5)
     else: raise AssertionError((statuses, problems))
@@ -44,6 +48,16 @@ with httpx.Client(base_url='http://127.0.0.1:8097',trust_env=False, follow_redir
     for state, action in [('up', None), ('down', 'stop'), ('up', 'start')]:
         if action: compose(action, 'reg-hub')
         print(compose('exec', '-T', 'panel', 'python', '-', state, data=probe).stdout.strip(), flush=True)
+
+
+def report_demo_failure(compose):
+    for args in [('ps', '-a'), ('logs', '--no-color', '--tail', '80')]:
+        print('demo compose', *args, file=sys.stderr)
+        try:
+            result = compose(*args, check=False)
+            print(f'exit {result.returncode}', result.stdout, result.stderr, sep='\n', file=sys.stderr)
+        except Exception as exc:
+            print(f'diagnostic failed: {exc}', file=sys.stderr)
 
 
 def run(tmp, project, tag):
@@ -90,9 +104,11 @@ def run(tmp, project, tag):
                 'storage_root': '/cache/registry/docker.io', 'internal_url': 'http://reg-hub:5000',
                 'public_url': 'http://localhost:5000', 'upstream_url': 'http://upstream:5000',
             }]}))
-            demo = ('    volumes:\n'
+            demo = ('    depends_on: !reset {}\n'
+                    '    volumes:\n'
                     f'      - {json.dumps(config.as_posix() + ":/demo-backends.json:ro")}\n'
-                    '  reg-hub:\n    ports: !override []\n')
+                    '  reg-hub:\n    ports: !override []\n'
+                    '    depends_on: !override {upstream: {condition: service_healthy}}\n')
         override.write_text(f'services:\n  panel:\n    image: {tag}\n    ports: !override []\n'
                             f'{demo}networks:\n  {net}:\n    ipam: !reset {{}}\n')
         extra = ['-f',str(override)]
@@ -122,8 +138,18 @@ def run(tmp, project, tag):
             if mode=='attach':
                 assert snapshot(cache)==before
                 print('attached tree, hashes and mtimes unchanged')
+        except Exception:
+            if mode == 'demo':
+                report_demo_failure(partial(compose, extra=extra))
+            raise
         finally:
-            compose('down','-v',extra=extra)
+            failed = sys.exc_info()[0] is not None
+            try:
+                compose('down', '-v', extra=extra)
+            except Exception as exc:
+                if not failed:
+                    raise
+                print(f'Compose cleanup also failed: {exc}', file=sys.stderr)
     if failures:
         raise AssertionError('; '.join(failures))
 
@@ -138,5 +164,11 @@ if __name__ == '__main__':
         print(exc.stderr or exc.stdout, file=sys.stderr)
         raise
     finally:
-        if subprocess.run(['docker', 'image', 'inspect', tag], capture_output=True).returncode == 0:
-            subprocess.run(['docker', 'image', 'rm', tag], check=True)
+        failed = sys.exc_info()[0] is not None
+        try:
+            if subprocess.run(['docker', 'image', 'inspect', tag], capture_output=True).returncode == 0:
+                subprocess.run(['docker', 'image', 'rm', tag], check=True)
+        except Exception as exc:
+            if not failed:
+                raise
+            print(f'Image cleanup also failed: {exc}', file=sys.stderr)

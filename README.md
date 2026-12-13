@@ -12,7 +12,7 @@ LAN / localhost clients
   ├── HF_ENDPOINT   ──▶ :8090  Olah Hugging Face cache          ┘    mihomo egress / OpenVPN exit)
   └── Browser       ──▶ :8097  Web Panel (inspect, jobs, native /s3)
 
-Optional overlays: Caddy ingress (:8080 / :8098 gate) · Trivy scanning · RustFS S3 export
+Optional overlays: Caddy ingress (:8080 / :8098 gate) · Trivy scanning · Externa/Native S3 export
 ```
 
 ![Cache overview with size and backend status for Images, Python and Hugging Face, plus free disk space](docs/images/overview.png)
